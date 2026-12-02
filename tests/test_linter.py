@@ -121,8 +121,22 @@ def test_pre_commit_and_pre_push_hooks_auto_fix_and_pytest_gate(tmp_path):
     failed_push_res = subprocess.run(
         [str(hooks_dir / "pre-push")],
         cwd=tmp_path,
+        input="refs/heads/main 1111111 refs/heads/main 2222222\n",
         capture_output=True,
         text=True,
         check=False,
     )
-    assert failed_push_res.returncode != 0, "Expected pre-push to abort when pytest fails"
+    assert failed_push_res.returncode != 0, "Expected pre-push to abort when pushing to main and pytest fails"
+
+    # 4. Test pre-push skips pytest when pushing to a non-main branch (only ruff runs)
+    non_main_push_res = subprocess.run(
+        [str(hooks_dir / "pre-push")],
+        cwd=tmp_path,
+        input="refs/heads/feat/other 1111111 refs/heads/feat/other 2222222\n",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert non_main_push_res.returncode == 0, (
+        f"Expected pre-push to skip pytest on non-main branch:\n{non_main_push_res.stdout}\n{non_main_push_res.stderr}"
+    )

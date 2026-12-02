@@ -31,6 +31,24 @@ fi
 
 TARGETS=(packages examples scripts tests)
 
+# Determine whether any pushed ref targets refs/heads/main.
+# When invoked directly without ref lines on stdin (e.g., manual/test runs),
+# default to running both ruff and pytest.
+PUSHING_TO_MAIN=false
+HAS_REFS=false
+if [ ! -t 0 ]; then
+    while read -r local_ref local_sha remote_ref remote_sha; do
+        [ -z "$remote_ref" ] && continue
+        HAS_REFS=true
+        if [ "$remote_ref" = "refs/heads/main" ]; then
+            PUSHING_TO_MAIN=true
+        fi
+    done
+fi
+if [ "$HAS_REFS" = false ]; then
+    PUSHING_TO_MAIN=true
+fi
+
 echo "[pre-push] Running ruff check --fix across ${TARGETS[*]}..."
 set +e
 "$RUFF_BIN" check --fix "${TARGETS[@]}"
@@ -50,16 +68,20 @@ if [ "$RUFF_EXIT" -ne 0 ]; then
     exit "$RUFF_EXIT"
 fi
 
-echo "[pre-push] Running full pytest suite on tests/..."
-set +e
-"$PYTEST_BIN" tests/
-PYTEST_EXIT=$?
-set -e
+if [ "$PUSHING_TO_MAIN" = true ]; then
+    echo "[pre-push] Pushing to main: running full pytest suite on tests/..."
+    set +e
+    "$PYTEST_BIN" tests/
+    PYTEST_EXIT=$?
+    set -e
 
-if [ "$PYTEST_EXIT" -ne 0 ]; then
-    echo "[pre-push] Pytest suite failed (exit code $PYTEST_EXIT). Push aborted." >&2
-    exit "$PYTEST_EXIT"
+    if [ "$PYTEST_EXIT" -ne 0 ]; then
+        echo "[pre-push] Pytest suite failed (exit code $PYTEST_EXIT). Push aborted." >&2
+        exit "$PYTEST_EXIT"
+    fi
+
+    echo "[pre-push] All lint and pytest checks passed."
+else
+    echo "[pre-push] Pushing to non-main branch: skipping pytest (ruff checks passed)."
 fi
-
-echo "[pre-push] All lint and pytest checks passed."
 exit 0
