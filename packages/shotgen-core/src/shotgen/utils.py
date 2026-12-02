@@ -232,3 +232,24 @@ def setup_matplotlib_style():
     plt.rcParams["xtick.top"] = True
     plt.rcParams["ytick.right"] = True
 
+
+def resolve_cmap(cmap=None, default="viridis"):
+    """Resolve a colormap name or object, supporting matplotlib and cmocean names."""
+    if cmap is None:
+        return default
+    if not isinstance(cmap, str):
+        return cmap
+    try:
+        import cmocean
+
+        cmo_name = cmap
+        if cmo_name.startswith("cmocean.cm."):
+            cmo_name = cmo_name[len("cmocean.cm."):]
+        elif cmo_name.startswith("cmo."):
+            cmo_name = cmo_name[len("cmo."):]
+        if hasattr(cmocean.cm, cmo_name):
+            return getattr(cmocean.cm, cmo_name)
+    except ImportError:
+        pass
+    return cmap
+
