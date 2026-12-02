@@ -136,6 +136,7 @@ def main():
     parser.add_argument("--gather", type=str, help="Gather type ('cmp' or 'common shot')")
     parser.add_argument("--group-offset", "--group_offset", dest="group_offset", type=float, help="Group offset")
     parser.add_argument("--shot-offset", "--shot_offset", dest="shot_offset", type=float, help="Shot offset")
+    parser.add_argument("--cmap", type=str, default=None, help="Colormap for terminal/plot visualization (e.g. seismic, viridis, turbo)")
 
     args = parser.parse_args()
 
@@ -181,13 +182,23 @@ def main():
         cfg["group_offset"] = args.group_offset
     if args.shot_offset is not None:
         cfg["shot_offset"] = args.shot_offset
+    if args.cmap is not None:
+        cfg["cmap"] = args.cmap
 
     cli_enabled = args.cli or cfg.get("cli", False)
     verbose_enabled = getattr(args, "verbose", False) or cfg.get("verbose", False)
     _run_simulation_core(cfg, cli_enabled=cli_enabled, verbose=verbose_enabled, config_file=config_file)
 
 
-def _run_simulation_core(cfg: dict, cli_enabled: bool = False, verbose: bool = False, config_file: str | Path | None = None):
+def _run_simulation_core(
+    cfg: dict,
+    cli_enabled: bool = False,
+    verbose: bool = False,
+    config_file: str | Path | None = None,
+    cmap: str | None = None,
+):
+    if cmap is None:
+        cmap = cfg.get("cmap")
     if config_file is None:
         config_file = cfg.get("config_file") or cfg.get("_config_path")
 
@@ -266,7 +277,10 @@ def _run_simulation_core(cfg: dict, cli_enabled: bool = False, verbose: bool = F
     )
     shot.set_model(vel)
     if cli_enabled:
-        shot.show_model(cli=True)
+        model_kwargs = {"cli": True}
+        if cmap is not None:
+            model_kwargs["cmap"] = cmap
+        shot.show_model(**model_kwargs)
 
     shot.run(ms=ms)
 
@@ -294,7 +308,10 @@ def _run_simulation_core(cfg: dict, cli_enabled: bool = False, verbose: bool = F
     print(f"[shotgen-core CLI] Wavefield simulation complete! Saved to: {output_dir}")
 
     if cli_enabled:
-        shot.show_shot(cli=True, source_idx=0)
+        shot_kwargs = {"cli": True, "source_idx": 0}
+        if cmap is not None:
+            shot_kwargs["cmap"] = cmap
+        shot.show_shot(**shot_kwargs)
     return shot, output_dir
 
 

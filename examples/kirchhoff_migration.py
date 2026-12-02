@@ -11,7 +11,7 @@ from matplotlib.colors import TwoSlopeNorm
 from scipy.ndimage import laplace
 from shotgen.migration import KirchhoffMigration
 from shotgen.pylogger import get_logger, log_array_stats, setup_file_logging
-from shotgen.utils import setup_matplotlib_style
+from shotgen.utils import resolve_cmap, setup_matplotlib_style
 
 logger = get_logger("kirchhoff_migration")
 
@@ -23,6 +23,7 @@ def main():
     parser.add_argument("-c", "--cli", action="store_true", help="setup runtime for non-gui interface")
     parser.add_argument("-j", "--jobs", type=int, default=-1, help="Number of parallel worker jobs (default: -1, all CPUs)")
     parser.add_argument("-b", "--batch-size", type=int, default=8, help="Batch size of shots to process in parallel (default: 8)")
+    parser.add_argument("--cmap", type=str, default=None, help="Colormap for migration image (default: cmocean.cm.balance_r)")
     args = parser.parse_args()
 
     if args.file is not None:
@@ -100,7 +101,7 @@ def main():
     vmin = np.min(laplace(image))
     vmax = np.max(laplace(image))
     norm = TwoSlopeNorm(vcenter=0.0, vmin=vmin, vmax=vmax)
-    im = plt.imshow(laplace(image.T), cmap=cmocean.cm.balance_r, extent=extent, norm=norm)
+    im = plt.imshow(laplace(image.T), cmap=resolve_cmap(args.cmap, default=cmocean.cm.balance_r), extent=extent, norm=norm)
     plt.colorbar(im, label="Amplitude", shrink=0.75)
     plt.xlabel("Distance (m)")
     plt.ylabel("Depth (m)")

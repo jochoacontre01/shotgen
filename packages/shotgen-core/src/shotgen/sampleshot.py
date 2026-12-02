@@ -16,7 +16,7 @@ from tqdm import tqdm
 from shotgen.io import SegyIO
 from shotgen.pylogger import get_logger, log_execution_time
 from shotgen.runner import run_gpu_simulation_dict
-from shotgen.utils import setup_matplotlib_style
+from shotgen.utils import resolve_cmap, setup_matplotlib_style
 
 logger = get_logger("shotgen.sampleshot")
 
@@ -283,7 +283,7 @@ class ShotRecord:
             recs_4plot_x = self.recs[:, 0]
             recs_4plot_z = self.recs[:, 1]
 
-        kwargs.setdefault("cmap", "turbo")
+        kwargs["cmap"] = resolve_cmap(kwargs.get("cmap"), default="turbo")
         kwargs.setdefault("aspect", "auto")
 
         setup_matplotlib_style()
@@ -620,7 +620,7 @@ class ShotRecord:
             extent=(x_min, x_max, t_max, t_min),
             vmin=vmin,
             vmax=vmax,
-            cmap=cmap,
+            cmap=resolve_cmap(cmap, default="seismic"),
         )
 
         src_num = source_idx + 1
@@ -715,8 +715,10 @@ class LoadShotRecord:
 
             logger.info(f"Successfully loaded dataset '{path}': {self.nshots} shots | velocity grid {self.velocity_model.shape if self.velocity_model is not None else 'N/A'}")
 
-    def plot(self, show: bool = False, **kwargs):
+    def plot(self, show: bool = False, cmap: str | None = None, **kwargs):
         setup_matplotlib_style()
+        if cmap is not None:
+            kwargs["colormap"] = resolve_cmap(cmap, default="seismic")
         shots_stack = np.hstack([shot.T for shot in self.shots]).T
         fig, ax = plt.subplots(figsize=(10, 5), dpi=150)
         fig, ax = seisplot.plot(shots_stack, fig=fig, ax=ax, linewidth=0.1, vaxis=self.time, hlabel="rec (m)", vlabel="Two-way travel time (s)", title="Shot gather", colorbar=True, **kwargs)

@@ -11,7 +11,7 @@ if "--cli" in sys.argv:
 
 import matplotlib.pyplot as plt
 import segyio
-from shotgen.utils import setup_matplotlib_style
+from shotgen.utils import resolve_cmap, setup_matplotlib_style
 
 setup_matplotlib_style()
 
@@ -19,6 +19,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("file", help="File path")
 parser.add_argument("--n_traces", type=int, help="Number of traces to extract")
 parser.add_argument("--cli", action="store_true", help="Shows the image in cli")
+parser.add_argument("--cmap", type=str, default="seismic", help="Colormap to use for plotting (default: seismic)")
 
 args = parser.parse_args()
 
@@ -64,7 +65,7 @@ extent = (
 )
 # norm = TwoSlopeNorm(0.0, np.amin(traces), np.amax(traces))
 fig, ax = plt.subplots(figsize=(10, 5), dpi=150)
-im = ax.imshow(traces.T, cmap="grey", aspect="auto", extent=extent)
+im = ax.imshow(traces.T, cmap=resolve_cmap(args.cmap, default="seismic"), aspect="auto", extent=extent)
 ax.set_xlabel("Traces")
 ax.set_ylabel("TWT (ms)")
 plt.colorbar(im, ax=ax)

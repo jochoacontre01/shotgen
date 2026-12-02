@@ -9,13 +9,14 @@ if "-c" in sys.argv or "--cli" in sys.argv:
 
 import matplotlib.pyplot as plt
 import numpy as np
-from shotgen.utils import setup_matplotlib_style
+from shotgen.utils import resolve_cmap, setup_matplotlib_style
 
 
 def main():
     setup_matplotlib_style()
     parser = argparse.ArgumentParser(description="Read and plot velocity model data.")
     parser.add_argument("-c", action="store_true", help="Display the image in the terminal using timg")
+    parser.add_argument("--cmap", type=str, default="turbo", help="Colormap to use for plotting (default: turbo)")
     args = parser.parse_args()
 
     # Load data
@@ -30,7 +31,7 @@ def main():
     extent = (0, nx * dx, nz * dz, 0)
 
     fig = plt.figure(figsize=(10, 5), dpi=150)
-    im = plt.imshow(data.T, extent=extent, cmap="grey", aspect="auto")
+    im = plt.imshow(data.T, extent=extent, cmap=resolve_cmap(args.cmap, default="turbo"), aspect="auto")
     plt.colorbar(im, label="Velocity (m/s)")
     plt.xlabel("X (m)")
     plt.ylabel("Depth Z (m)")

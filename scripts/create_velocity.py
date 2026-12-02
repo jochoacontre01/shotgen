@@ -11,10 +11,12 @@ if "--cli" in sys.argv:
 
 import matplotlib.pyplot as plt
 import numpy as np
+from shotgen.utils import resolve_cmap
 
 parser = argparse.ArgumentParser()
 parser.add_argument("-base", help="Array to take as base")
 parser.add_argument("--cli", action="store_true")
+parser.add_argument("--cmap", type=str, default="turbo", help="Colormap to use for plotting (default: turbo)")
 
 args = parser.parse_args()
 
@@ -33,7 +35,7 @@ indices = np.arange(data.shape[0])[:, np.newaxis]
 data[indices>wave] = 2500
 
 fig, ax = plt.subplots(figsize=(10, 5), dpi=150)
-im = ax.imshow(data, cmap="grey", aspect="auto")
+im = ax.imshow(data, cmap=resolve_cmap(args.cmap, default="turbo"), aspect="auto")
 plt.tight_layout()
 
 if args.cli:

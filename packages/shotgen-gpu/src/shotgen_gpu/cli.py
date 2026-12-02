@@ -142,6 +142,7 @@ def main():
     parser.add_argument("--t-start", type=float, default=None, help="Start time of migration window in ms (suppresses early-time direct arrivals)")
     parser.add_argument("--t-end", type=float, default=None, help="End time of migration window in ms")
     parser.add_argument("--t-taper", type=float, default=None, help="Cosine taper duration in ms at window edges (default: 50.0 ms)")
+    parser.add_argument("--cmap", type=str, default=None, help="Colormap for terminal/plot visualization (e.g. seismic, viridis, turbo)")
     args = parser.parse_args()
 
     if args.calibrate:
@@ -177,7 +178,7 @@ def main():
     cli_enabled = args.cli or cfg.get("cli", False)
 
     if task_type == "simulation":
-        _run_simulation_cli(cfg, cli_enabled=cli_enabled, verbose=verbose_enabled, config_file=config_path)
+        _run_simulation_cli(cfg, cli_enabled=cli_enabled, verbose=verbose_enabled, config_file=config_path, cmap=args.cmap)
     elif task_type == "rtm":
         _run_rtm_cli(cfg, verbose=verbose_enabled, config_file=config_path, args=args)
     else:
@@ -191,7 +192,7 @@ def _parse_val(val, default, val_type=float):
     return val_type(val)
 
 
-def _run_simulation_cli(cfg: dict, cli_enabled: bool = False, verbose: bool = False, config_file: str | Path | None = None):
+def _run_simulation_cli(cfg: dict, cli_enabled: bool = False, verbose: bool = False, config_file: str | Path | None = None, cmap: str | None = None):
     t_start = time.time()
     if config_file is None:
         config_file = cfg.get("config_file") or cfg.get("_config_path")
@@ -367,7 +368,10 @@ def _run_simulation_cli(cfg: dict, cli_enabled: bool = False, verbose: bool = Fa
         print(f"[shotgen-gpu CLI] GPU runtime: {t_elapsed:.3f} s")
 
     if cli_enabled:
-        shot_rec.show_shot(cli=True, source_idx=0)
+        shot_kwargs = {"cli": True, "source_idx": 0}
+        if cmap is not None:
+            shot_kwargs["cmap"] = cmap
+        shot_rec.show_shot(**shot_kwargs)
 
 
 

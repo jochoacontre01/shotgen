@@ -8,6 +8,7 @@ import numpy as np
 from matplotlib import animation
 
 from shotgen.pylogger import get_logger
+from shotgen.utils import resolve_cmap
 
 logger = get_logger(__name__)
 
@@ -31,7 +32,7 @@ def make_transparent_diverging_cmap(
     return mcolors.ListedColormap(rgba, name=f"{base_name}_transparent")
 
 
-def generate_video(shot_record, output_path=None, source_idx=0):
+def generate_video(shot_record, output_path=None, source_idx=0, cmap=None, bg_cmap="viridis"):
     """
     Generate a video of the wavefield propagation.
     """
@@ -78,14 +79,14 @@ def generate_video(shot_record, output_path=None, source_idx=0):
         shot_record.origin[-1]
     )
 
-    ax.imshow(shot_record.v0.T, extent=extent, cmap="gray", alpha=0.3, aspect="auto", origin="upper")
+    ax.imshow(shot_record.v0.T, extent=extent, cmap=resolve_cmap(bg_cmap, default="viridis"), alpha=0.3, aspect="auto", origin="upper")
 
     frame_0 = us_src_clean[0]
     vmin = min(frame_0.min(), -1e-10)
     vmax = max(frame_0.max(), 1e-10)
     norm = mcolors.TwoSlopeNorm(vmin=vmin, vcenter=0.0, vmax=vmax)
 
-    wf_cmap = make_transparent_diverging_cmap(cmocean.cm.balance)
+    wf_cmap = make_transparent_diverging_cmap(resolve_cmap(cmap, default=cmocean.cm.balance))
     im_fg = ax.imshow(
         frame_0.T,
         extent=extent,

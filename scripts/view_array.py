@@ -10,7 +10,7 @@ if "--cli" in sys.argv:
 
 import matplotlib.pyplot as plt
 import numpy as np
-from shotgen.utils import setup_matplotlib_style
+from shotgen.utils import resolve_cmap, setup_matplotlib_style
 
 setup_matplotlib_style()
 
@@ -18,6 +18,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("file", type=str, help="Numpy array to view")
 parser.add_argument("--cli", action="store_true")
 parser.add_argument("--savefig", action="store_true")
+parser.add_argument("--cmap", type=str, default="viridis", help="Colormap to use for plotting (default: viridis)")
 args = parser.parse_args()
 
 filepath = args.file
@@ -30,7 +31,7 @@ else:
 data = np.load(datapath)
 
 fig = plt.figure(figsize=(10, 5), dpi=150)
-plt.imshow(data.T, aspect="auto", cmap="gray", origin="upper")
+plt.imshow(data.T, aspect="auto", cmap=resolve_cmap(args.cmap, default="viridis"), origin="upper")
 plt.tight_layout()
 plt.colorbar()
 plt.savefig("img.png", dpi=150)

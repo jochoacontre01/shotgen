@@ -46,7 +46,7 @@ from examples.seismic import PointSource
 from examples.seismic.acoustic.operators import iso_stencil
 from shotgen.io.video import make_transparent_diverging_cmap
 from shotgen.pylogger import get_logger, setup_file_logging
-from shotgen.utils import setup_matplotlib_style
+from shotgen.utils import resolve_cmap, setup_matplotlib_style
 from shotgen_gpu.engine.rtm import ReverseTimeMigration
 
 logger = get_logger("rtm_wavefield_animation")
@@ -292,6 +292,8 @@ def create_rtm_dissection_animation(
     output_path: Path,
     fps: int = 15,
     reverse: bool = False,
+    cmap: str | None = None,
+    bg_cmap: str = "viridis",
 ):
     """
     Renders 2x2 grid animation of RTM multi-source superposition:
@@ -360,7 +362,7 @@ def create_rtm_dissection_animation(
 
     # Background velocity overlays
     for ax in [ax_u, ax_v, ax_prod, ax_img]:
-        ax.imshow(vp.T, extent=extent, cmap="gray", aspect="auto", alpha=0.35, origin="upper")
+        ax.imshow(vp.T, extent=extent, cmap=resolve_cmap(bg_cmap, default="viridis"), aspect="auto", alpha=0.35, origin="upper")
         ax.set_xlabel("Distance (m)")
         ax.set_ylabel("Depth (m)")
 
@@ -392,8 +394,8 @@ def create_rtm_dissection_animation(
     ax_v.legend(loc="upper right", fontsize=8)
 
     # Transparent-center diverging colormaps so background velocity shows clearly
-    cmap_wf = make_transparent_diverging_cmap(CMAP_WAVEFIELD)
-    cmap_img = make_transparent_diverging_cmap(CMAP_IMAGE)
+    cmap_wf = make_transparent_diverging_cmap(resolve_cmap(cmap, default=CMAP_WAVEFIELD))
+    cmap_img = make_transparent_diverging_cmap(resolve_cmap(cmap, default=CMAP_IMAGE))
 
     # Initial image displays
     im_u = ax_u.imshow(u_seq[0].T, extent=extent, cmap=cmap_wf, norm=norm_u, aspect="auto", alpha=1.0)
@@ -481,6 +483,7 @@ def main():
     parser.add_argument("--device", type=str, default="auto", help="Compute device ('auto', 'cpu', 'cuda')")
     parser.add_argument("--reverse", action="store_true", help="Play animation in reverse-time order (tn -> 0)")
     parser.add_argument("-c", "--cli", action="store_true", help="CLI mode (optional terminal display)")
+    parser.add_argument("--cmap", type=str, default=None, help="Colormap for wavefields/images (default: cmocean.cm.balance or seismic)")
 
     args = parser.parse_args()
 
@@ -536,6 +539,7 @@ def main():
         output_path=output_mp4,
         fps=args.fps,
         reverse=args.reverse,
+        cmap=args.cmap,
     )
 
 

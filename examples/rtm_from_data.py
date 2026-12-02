@@ -12,11 +12,11 @@ import numpy as np
 from scipy.ndimage import laplace
 from shotgen.migration import ReverseTimeMigration
 from shotgen.pylogger import get_logger, log_array_stats, setup_file_logging
-from shotgen.utils import setup_matplotlib_style
+from shotgen.utils import resolve_cmap, setup_matplotlib_style
 
 logger = get_logger("rtm_from_data")
 
-def main(cli=False, file=None, t_start=None, t_end=None, t_taper=50.0, n_sources=None):
+def main(cli=False, file=None, t_start=None, t_end=None, t_taper=50.0, n_sources=None, cmap=None):
     setup_matplotlib_style()
     # 1. Locate and load the Sigsbee shot record file
     if file is not None:
@@ -94,7 +94,7 @@ def main(cli=False, file=None, t_start=None, t_end=None, t_taper=50.0, n_sources
     fig = plt.figure(figsize=(10, 5), dpi=150)
     im = plt.imshow(
         plotted_image.T,
-        cmap=cmocean.cm.balance_r,
+        cmap=resolve_cmap(cmap, default=cmocean.cm.balance_r),
         extent=extent,
         aspect="auto",
         norm=norm
@@ -125,5 +125,6 @@ if __name__ == "__main__":
     parser.add_argument("--t-start", type=float, default=None, help="Start time of migration window in ms (suppresses early-time direct arrivals)")
     parser.add_argument("--t-end", type=float, default=None, help="End time of migration window in ms")
     parser.add_argument("--t-taper", type=float, default=50.0, help="Cosine taper duration in ms at window edges (default: 50.0 ms)")
+    parser.add_argument("--cmap", type=str, default=None, help="Colormap for migration image (default: cmocean.cm.balance_r)")
     args = parser.parse_args()
-    main(args.cli, args.file, t_start=args.t_start, t_end=args.t_end, t_taper=args.t_taper, n_sources=args.n_sources)
+    main(args.cli, args.file, t_start=args.t_start, t_end=args.t_end, t_taper=args.t_taper, n_sources=args.n_sources, cmap=args.cmap)

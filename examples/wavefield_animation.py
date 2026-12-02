@@ -40,7 +40,11 @@ from shotgen.cli import _load_velocity_model_core
 from shotgen.io.video import make_transparent_diverging_cmap
 from shotgen.pylogger import get_logger, setup_file_logging
 from shotgen.sampleshot import ShotRecord
-from shotgen.utils import generate_simulation_dir_name, setup_matplotlib_style
+from shotgen.utils import (
+    generate_simulation_dir_name,
+    resolve_cmap,
+    setup_matplotlib_style,
+)
 from shotgen_gpu.config import configure_devito_device
 
 setup_matplotlib_style()
@@ -295,6 +299,8 @@ def create_animation(
     output_path: Path,
     source_idx: int,
     fps: int = 30,
+    cmap: str | None = None,
+    bg_cmap: str = "viridis",
 ):
     """
     Renders and exports the wavefield propagation as an MP4 video file.
@@ -321,7 +327,7 @@ def create_animation(
     ax.imshow(
         vel.T,
         extent=extent,
-        cmap="gray",
+        cmap=resolve_cmap(bg_cmap, default="viridis"),
         aspect="auto",
         alpha=0.45,
         origin="upper",
@@ -334,7 +340,7 @@ def create_animation(
     vmax_f = max(vmax_ref * 0.7, 1e-4)
 
     norm = mcolors.TwoSlopeNorm(vmin=-vmax_f, vcenter=0.0, vmax=vmax_f)
-    wf_cmap = make_transparent_diverging_cmap(CMAP_WAVEFIELD)
+    wf_cmap = make_transparent_diverging_cmap(resolve_cmap(cmap, default=CMAP_WAVEFIELD))
     frame_0 = wavefield[0]
     im_wf = ax.imshow(
         frame_0.T,
@@ -500,6 +506,12 @@ def main():
         action="store_true",
         help="Enable verbose output logging.",
     )
+    parser.add_argument(
+        "--cmap",
+        type=str,
+        default=None,
+        help="Colormap for wavefield overlay (default: cmocean.cm.balance or seismic).",
+    )
 
     args = parser.parse_args()
 
@@ -628,6 +640,7 @@ def main():
         output_path=mp4_path,
         source_idx=source_idx,
         fps=args.fps,
+        cmap=args.cmap,
     )
 
     logger.info("Wavefield animation workflow completed successfully!")

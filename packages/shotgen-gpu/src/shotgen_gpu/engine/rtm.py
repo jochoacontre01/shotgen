@@ -345,6 +345,7 @@ class ReverseTimeMigration:
         t_start=None,
         t_end=None,
         t_taper=None,
+        cmap="turbo",
     ):
         eff_t_start = t_start if t_start is not None else self.t_start
         eff_t_end = t_end if t_end is not None else self.t_end
@@ -391,7 +392,7 @@ class ReverseTimeMigration:
                 plt.rcParams["ytick.right"] = True
 
                 fig = plt.figure(figsize=(10, 5), dpi=150)
-                plt.imshow(self.model0.vp.data.T, aspect="auto", cmap="grey_r")
+                plt.imshow(self.model0.vp.data.T, aspect="auto", cmap=cmap)
                 plt.title("Damping Layer (self.model.damp)")
                 plt.colorbar(label="Damping value")
                 plt.tight_layout()

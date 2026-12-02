@@ -13,7 +13,7 @@ from matplotlib.colors import TwoSlopeNorm
 from scipy.ndimage import laplace
 from shotgen.migration import ReverseTimeMigration
 from shotgen.pylogger import get_logger, setup_file_logging
-from shotgen.utils import setup_matplotlib_style
+from shotgen.utils import resolve_cmap, setup_matplotlib_style
 
 logger = get_logger("rtm_debug_sources")
 
@@ -46,7 +46,7 @@ def parse_source_indices(sources_arg, max_sources=None):
     return sorted_indices
 
 
-def plot_and_save_image(image, extent, title, output_png=None, cli=False):
+def plot_and_save_image(image, extent, title, output_png=None, cli=False, cmap=None):
     """Plot migrated/laplace-filtered image slice and optionally display in CLI."""
     vmin = np.min(image)
     vmax = np.max(image)
@@ -55,7 +55,7 @@ def plot_and_save_image(image, extent, title, output_png=None, cli=False):
     fig = plt.figure(figsize=(10, 5), dpi=150)
     im = plt.imshow(
         image.T,
-        cmap=cmocean.cm.balance_r,
+        cmap=resolve_cmap(cmap, default=cmocean.cm.balance_r),
         extent=extent,
         aspect="auto",
         norm=norm,
@@ -81,7 +81,7 @@ def plot_and_save_image(image, extent, title, output_png=None, cli=False):
         plt.close(fig)
 
 
-def main(file, cli=False, num_sources=None, sources=None, nbl=512):
+def main(file, cli=False, num_sources=None, sources=None, nbl=512, cmap=None):
     setup_matplotlib_style()
 
     shotpath = Path(__file__).resolve().parents[1] / file
@@ -161,6 +161,7 @@ def main(file, cli=False, num_sources=None, sources=None, nbl=512):
             title=f"RTM Contribution - Source {src_idx}",
             output_png=out_dir / f"source_{src_idx:03d}.png",
             cli=cli,
+            cmap=cmap,
         )
 
     # Process and save cumulative stacked image
@@ -174,6 +175,7 @@ def main(file, cli=False, num_sources=None, sources=None, nbl=512):
         title=f"RTM Stacked Image ({len(selected_indices)} sources)",
         output_png=out_dir / f"{timestamp}_rtm_stack.png",
         cli=cli,
+        cmap=cmap,
     )
 
 
@@ -201,6 +203,12 @@ if __name__ == "__main__":
         default=512,
         help="Number of boundary layers (default: 512)",
     )
+    parser.add_argument(
+        "--cmap",
+        type=str,
+        default=None,
+        help="Colormap for migration images (default: cmocean.cm.balance_r)",
+    )
 
     args = parser.parse_args()
     main(
@@ -209,4 +217,5 @@ if __name__ == "__main__":
         num_sources=args.num_sources,
         sources=args.sources,
         nbl=args.nbl,
+        cmap=args.cmap,
     )

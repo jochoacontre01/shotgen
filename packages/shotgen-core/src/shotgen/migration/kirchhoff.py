@@ -14,7 +14,7 @@ from tqdm import tqdm
 
 from shotgen.io import SegyIO
 from shotgen.pylogger import get_logger, log_array_stats, log_execution_time
-from shotgen.utils import setup_matplotlib_style
+from shotgen.utils import resolve_cmap, setup_matplotlib_style
 
 warnings.filterwarnings("ignore", category=DeprecationWarning, module="multiprocessing")
 
@@ -178,6 +178,7 @@ class KirchhoffMigration:
         batch_size: int | None = None,
         dtype: type = np.float32,
         preview: bool = False,
+        cmap: str = "turbo",
     ):
         origin = (0.0, 0.0)
         wavelet = None
@@ -215,6 +216,7 @@ class KirchhoffMigration:
         self.origin = origin
         self.dtype = dtype
         self.preview = preview
+        self.cmap = cmap
         if wavelet is not None and self.time is not None and len(wavelet) != len(self.time):
             from scipy.interpolate import interp1d
             t_orig = np.linspace(self.time[0], self.time[-1], len(wavelet))
@@ -242,7 +244,7 @@ class KirchhoffMigration:
         if self.preview and self.vp is not None:
             setup_matplotlib_style()
             fig = plt.figure(figsize=(10, 5), dpi=150)
-            plt.imshow(self.vp.T, cmap="gray", aspect="auto")
+            plt.imshow(self.vp.T, cmap=resolve_cmap(self.cmap, default="turbo"), aspect="auto")
             plt.colorbar()
             plt.tight_layout()
             temp_img = "/tmp/kirchhoff_model.png"
