@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shotgen-gpu"
-version = "1.0.1"
+version = "2.0.0"
 description = "Devito / OpenACC GPU wavefield propagation engine for shotgen"
 readme = "README.md"
 requires-python = ">=3.11"
