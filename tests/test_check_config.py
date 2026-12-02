@@ -2,10 +2,10 @@ import json
 import sys
 from pathlib import Path
 
+import check_config
 import numpy as np
 import pytest
 import yaml
-import check_config
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
