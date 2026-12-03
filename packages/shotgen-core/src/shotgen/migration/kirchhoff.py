@@ -2,7 +2,7 @@ import logging
 import os
 import subprocess
 import warnings
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import current_process, get_context
 from time import sleep
 
@@ -124,6 +124,17 @@ def _process_single_shot(
     traveltime_s = traveltime_dict[(sx_idx, sz_idx)]
 
     n_receivers = receivers.shape[1] if receivers.ndim == 3 else receivers.shape[0]
+    nt = shot_data.shape[-1]
+    if nt > 1 and len(time) > 1 and time[1] > time[0]:
+        # 2D Kirchhoff half-derivative filter sqrt(-i*omega) undoes the +pi/4 stationary-phase shift
+        omega = 2.0 * np.pi * np.fft.rfftfreq(nt, d=float(time[1] - time[0]))
+        filtered_shot = np.fft.irfft(
+            np.fft.rfft(shot_data, axis=-1) * np.sqrt(-1j * omega),
+            n=nt,
+            axis=-1,
+        ).astype(dtype)
+    else:
+        filtered_shot = shot_data
 
     for ri in range(n_receivers):
         rec_coord = receivers[si, ri] if receivers.ndim == 3 else receivers[ri]
@@ -132,7 +143,7 @@ def _process_single_shot(
         traveltime_r = traveltime_dict[(rx_idx, rz_idx)]
         total_traveltime = traveltime_s + traveltime_r + dtype(wavelet_delay)
 
-        trace = shot_data[ri]
+        trace = filtered_shot[ri]
 
         rx = dtype(origin[0] + rec_coord[0] * spacing[0])
         rz = dtype(origin[1] + rec_coord[1] * spacing[1])
@@ -419,7 +430,7 @@ class KirchhoffMigration:
                                 )
                                 for si in batch_shots
                             ]
-                            for f in as_completed(futures):
+                            for f in futures:
                                 self.output += f.result()
                                 if pbar_shots is not None:
                                     pbar_shots.update(1)

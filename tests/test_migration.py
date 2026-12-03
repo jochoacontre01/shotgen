@@ -300,3 +300,39 @@ def test_kirchhoff_parallel_benchmark_speedup():
     assert np.allclose(img_seq, img_par, rtol=1e-5, atol=1e-8)
 
 
+def test_kirchhoff_flat_reflector_depth_alignment():
+    """2D half-derivative filter aligns a flat reflector's migrated peak to its true depth."""
+    nx, nz = 61, 40
+    dx = dz = 10.0
+    vp = np.full((nx, nz), 2000.0, dtype=np.float32)
+    dt, nt = 0.002, 250
+    time = np.arange(nt, dtype=np.float32) * dt
+    f0, t0 = 25.0, 1.5 / 25.0
+
+    tau = time - t0
+    wavelet = ((1.0 - 2.0 * (np.pi * f0 * tau) ** 2) * np.exp(-((np.pi * f0 * tau) ** 2))).astype(np.float32)
+
+    z_ref_idx = 22
+    z_sr_idx = 2
+    sources = np.array([[30.0, float(z_sr_idx)]], dtype=np.float32)
+    rx_idx = np.linspace(10.0, 50.0, 41, dtype=np.float32)
+    receivers = np.stack([rx_idx, np.full_like(rx_idx, float(z_sr_idx))], axis=-1)[None, :, :]
+
+    shots = np.zeros((1, len(rx_idx), nt), dtype=np.float32)
+    for ri, rx in enumerate(rx_idx):
+        dist = np.sqrt(((rx - 30.0) * dx) ** 2 + (2.0 * (z_ref_idx - z_sr_idx) * dz) ** 2)
+        t_shift = time - dist / 2000.0 - t0
+        shots[0, ri] = (1.0 - 2.0 * (np.pi * f0 * t_shift) ** 2) * np.exp(-((np.pi * f0 * t_shift) ** 2))
+
+    migrator = KirchhoffMigration(
+        vp=vp, sources=sources, receivers=receivers, shots=shots, time=time, spacing=(dx, dz), n_jobs=1
+    )
+    migrator.src = wavelet
+    migrator._wavelet_peak_delay()
+
+    img = migrator.run(show_progress=False)
+    z_peak = 15 + int(np.argmax(img[30, 15:30]))
+    assert z_peak == z_ref_idx, f"Expected reflector peak at z={z_ref_idx}, got z={z_peak}"
+
+
+
