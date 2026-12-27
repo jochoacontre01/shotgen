@@ -272,7 +272,7 @@ def simulate_wavefield(
         name="ForwardWavefieldAnimation",
     )
     kwargs = model.physical_params()
-    op.apply(dt=dt, **kwargs)
+    op.apply(time_m=0, time_M=nt - 2, dt=dt, **kwargs)
     logger.info("Wavefield forward propagation complete.")
 
     raw_snapshots = usave.data
