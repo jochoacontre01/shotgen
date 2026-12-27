@@ -1,3 +1,4 @@
+import importlib.util
 import shutil
 import stat
 import subprocess
@@ -11,8 +12,15 @@ def test_ruff_linter_clean():
     """Verify that the ruff linter passes with zero errors across all repository Python directories."""
     targets = ["packages", "examples", "scripts", "tests"]
 
+    if importlib.util.find_spec("ruff") is not None:
+        cmd = [sys.executable, "-m", "ruff", "check", *targets]
+    elif (ruff_bin := shutil.which("ruff")) is not None:
+        cmd = [ruff_bin, "check", *targets]
+    else:
+        cmd = [sys.executable, "-m", "ruff", "check", *targets]
+
     result = subprocess.run(
-        [sys.executable, "-m", "ruff", "check", *targets],
+        cmd,
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
