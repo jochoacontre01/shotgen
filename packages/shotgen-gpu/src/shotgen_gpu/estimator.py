@@ -670,15 +670,19 @@ def _benchmark_simulation(device: str, verbose: bool = False) -> dict[str, float
         padded_cells = (nx + 2 * nbl) * (nz + 2 * nbl)
         return elapsed, padded_cells * nt
 
+    is_cpu = str(device).lower() == "cpu"
+    small_n, small_nbl, small_ms = (60, 15, 40.0) if is_cpu else (80, 20, 50.0)
+    med_n, med_nbl, med_ms = (160, 20, 200.0) if is_cpu else (800, 40, 1500.0)
+
     # 1. Cold/warmup single shot (order=4, small) + steady-state 2 shots (pins down overhead)
-    t_warm1, w_small = _run_case(80, 80, nbl=20, fd_order=4, n_sources=1, ms=50.0)
-    t_small2, _ = _run_case(80, 80, nbl=20, fd_order=4, n_sources=2, ms=50.0)
+    t_warm1, w_small = _run_case(small_n, small_n, nbl=small_nbl, fd_order=4, n_sources=1, ms=small_ms)
+    t_small2, _ = _run_case(small_n, small_n, nbl=small_nbl, fd_order=4, n_sources=2, ms=small_ms)
     per_shot_small = t_small2 / 2.0
     jit_est = max(0.5, t_warm1 - per_shot_small)
 
-    # 2. Larger grid (order=4): 1-shot warmup, then 2 steady-state shots to isolate GPU throughput
-    t_med_warm, w_med = _run_case(800, 800, nbl=40, fd_order=4, n_sources=1, ms=1500.0)
-    t_med2, _ = _run_case(800, 800, nbl=40, fd_order=4, n_sources=2, ms=1500.0)
+    # 2. Larger grid (order=4): 1-shot warmup, then 2 steady-state shots to isolate throughput
+    t_med_warm, w_med = _run_case(med_n, med_n, nbl=med_nbl, fd_order=4, n_sources=1, ms=med_ms)
+    t_med2, _ = _run_case(med_n, med_n, nbl=med_nbl, fd_order=4, n_sources=2, ms=med_ms)
     per_shot_med = t_med2 / 2.0
 
     # Affine fit: per_shot_time = overhead + (work_gcells / throughput)
@@ -688,8 +692,8 @@ def _benchmark_simulation(device: str, verbose: bool = False) -> dict[str, float
     overhead_s = max(0.01, per_shot_small - (w_small / 1e9) / gcells_per_s_o4)
 
     # 3. Higher-order run (order=8): 1-shot warmup, then 2 steady-state shots
-    t_o8_1, w_o8 = _run_case(800, 800, nbl=40, fd_order=8, n_sources=1, ms=1500.0)
-    t_o8_2, _ = _run_case(800, 800, nbl=40, fd_order=8, n_sources=2, ms=1500.0)
+    t_o8_1, w_o8 = _run_case(med_n, med_n, nbl=med_nbl, fd_order=8, n_sources=1, ms=med_ms)
+    t_o8_2, _ = _run_case(med_n, med_n, nbl=med_nbl, fd_order=8, n_sources=2, ms=med_ms)
     per_shot_o8 = t_o8_2 / 2.0
     compute_o8 = max(per_shot_o8 - overhead_s, 1e-4)
     gcells_per_s_o8 = (w_o8 / 1e9) / compute_o8
@@ -750,13 +754,17 @@ def _benchmark_rtm(device: str, verbose: bool = False) -> dict[str, float]:
         padded_cells = (nx + 2 * nbl) * (nz + 2 * nbl)
         return elapsed, padded_cells * rtm.geometry.nt
 
-    t_warm1, w_small = _run_case(80, 80, nbl=20, space_order=4, n_sources=1, ms=50.0)
-    t_small2, _ = _run_case(80, 80, nbl=20, space_order=4, n_sources=2, ms=50.0)
+    is_cpu = str(device).lower() == "cpu"
+    small_n, small_nbl, small_ms = (60, 15, 40.0) if is_cpu else (80, 20, 50.0)
+    med_n, med_nbl, med_ms = (160, 20, 200.0) if is_cpu else (800, 40, 1500.0)
+
+    t_warm1, w_small = _run_case(small_n, small_n, nbl=small_nbl, space_order=4, n_sources=1, ms=small_ms)
+    t_small2, _ = _run_case(small_n, small_n, nbl=small_nbl, space_order=4, n_sources=2, ms=small_ms)
     per_shot_small = t_small2 / 2.0
     jit_est = max(0.5, t_warm1 - per_shot_small)
 
-    t_med_warm, w_med = _run_case(800, 800, nbl=40, space_order=4, n_sources=1, ms=1500.0)
-    t_med2, _ = _run_case(800, 800, nbl=40, space_order=4, n_sources=2, ms=1500.0)
+    t_med_warm, w_med = _run_case(med_n, med_n, nbl=med_nbl, space_order=4, n_sources=1, ms=med_ms)
+    t_med2, _ = _run_case(med_n, med_n, nbl=med_nbl, space_order=4, n_sources=2, ms=med_ms)
     per_shot_med = t_med2 / 2.0
 
     dw_gcells = max((w_med - w_small) / 1e9, 1e-6)
@@ -764,8 +772,8 @@ def _benchmark_rtm(device: str, verbose: bool = False) -> dict[str, float]:
     gcells_per_s_o4 = dw_gcells / dt_per_shot
     overhead_s = max(0.01, per_shot_small - (w_small / 1e9) / gcells_per_s_o4)
 
-    t_o8_1, w_o8 = _run_case(800, 800, nbl=40, space_order=8, n_sources=1, ms=1500.0)
-    t_o8_2, _ = _run_case(800, 800, nbl=40, space_order=8, n_sources=2, ms=1500.0)
+    t_o8_1, w_o8 = _run_case(med_n, med_n, nbl=med_nbl, space_order=8, n_sources=1, ms=med_ms)
+    t_o8_2, _ = _run_case(med_n, med_n, nbl=med_nbl, space_order=8, n_sources=2, ms=med_ms)
     per_shot_o8 = t_o8_2 / 2.0
     compute_o8 = max(per_shot_o8 - overhead_s, 1e-4)
     gcells_per_s_o8 = (w_o8 / 1e9) / compute_o8
