@@ -12,6 +12,11 @@ from scipy.ndimage import gaussian_filter
 from tqdm import tqdm
 
 from shotgen_gpu.config import configure_devito_device
+from shotgen_gpu.engine.wavelet import (
+    VALID_WAVELET_MODES,
+    build_source_wavelet,
+    validate_dispersion_and_cfl,
+)
 
 
 def load_dataset_dir_gpu(dataset_dir, require_f0=False, provided_f0=None, verbose=True):
@@ -138,6 +143,11 @@ class ReverseTimeMigration:
         t_start: float | None = None,
         t_end: float | None = None,
         t_taper: float = 50.0,
+        source_wavelet_mode: str = "ricker",
+        wavelet_epsilon: float = 1e-2,
+        wavelet_f_max: float | None = None,
+        wavelet_f_min: float | None = None,
+        wavelet_taper_fraction: float = 0.2,
         **kwargs,
     ):
         self.verbose = verbose
@@ -214,6 +224,31 @@ class ReverseTimeMigration:
         self.t_start = t_start
         self.t_end = t_end
         self.t_taper = t_taper
+        mode_norm = str(source_wavelet_mode).strip().lower()
+        if mode_norm not in VALID_WAVELET_MODES:
+            raise ValueError(
+                f"Invalid source_wavelet_mode '{source_wavelet_mode}'. "
+                f"Expected one of {VALID_WAVELET_MODES}."
+            )
+        self.source_wavelet_mode = mode_norm
+        self.wavelet_epsilon = float(wavelet_epsilon)
+        self.wavelet_f_max = float(wavelet_f_max) if wavelet_f_max is not None else None
+        self.wavelet_f_min = float(wavelet_f_min) if wavelet_f_min is not None else None
+        self.wavelet_taper_fraction = float(wavelet_taper_fraction)
+        if self.wavelet_epsilon <= 0.0:
+            raise ValueError(f"wavelet_epsilon must be strictly positive, got {self.wavelet_epsilon}.")
+        if self.wavelet_f_min is not None and self.wavelet_f_min < 0.0:
+            raise ValueError(f"wavelet_f_min must be non-negative, got {self.wavelet_f_min}.")
+        eff_min_check = 0.0 if self.wavelet_f_min is None else self.wavelet_f_min
+        if self.wavelet_f_max is not None and self.wavelet_f_max <= eff_min_check:
+            raise ValueError(
+                f"wavelet_f_max ({self.wavelet_f_max} Hz) must be strictly greater than "
+                f"wavelet_f_min ({eff_min_check} Hz)."
+            )
+        if not (0.0 <= self.wavelet_taper_fraction <= 1.0):
+            raise ValueError(
+                f"wavelet_taper_fraction must be in [0, 1], got {self.wavelet_taper_fraction}."
+            )
 
         self._create_model()
 
@@ -255,6 +290,7 @@ class ReverseTimeMigration:
         if hasattr(self, "shots") and self.shots is not None:
             self.shots = np.ascontiguousarray(self.shots)
         self._setup_solver()
+        self._setup_source_wavelet()
 
     def _create_model(self):
         self.model = Model(
@@ -281,6 +317,69 @@ class ReverseTimeMigration:
 
     def _setup_solver(self):
         self.solver = AcousticWaveSolver(self.model, self.geometry, space_order=self.space_order, time_order=self.time_order)
+
+    def _setup_source_wavelet(self):
+        """Prepare the forward-propagation source wavelet and validate grid dispersion/CFL."""
+        ref_wavelet = np.asarray(self.geometry.src.wavelet, dtype=self.dtype)
+        self.reference_wavelet = ref_wavelet
+
+        dt_s = float(self.geometry.dt) / 1000.0
+        f0_hz = float(self.f0) * 1000.0 if self.f0 is not None else None
+
+        source_wavelet, eff_fmax = build_source_wavelet(
+            ref_wavelet=ref_wavelet,
+            dt=dt_s,
+            mode=self.source_wavelet_mode,
+            epsilon=self.wavelet_epsilon,
+            f_max=self.wavelet_f_max,
+            f_min=self.wavelet_f_min,
+            taper_fraction=self.wavelet_taper_fraction,
+            f0=f0_hz,
+            normalize_energy=True,
+        )
+        self.source_wavelet = np.asarray(source_wavelet, dtype=self.dtype)
+        f_nyq = 0.5 / dt_s
+        self.effective_wavelet_f_max = min(eff_fmax, f_nyq) if eff_fmax is not None else None
+
+        self.dispersion_report = None
+        if self.source_wavelet_mode != "ricker" or self.wavelet_f_max is not None:
+            v_min_ms = float(np.min(self.v0)) * 1000.0
+            v_max_ms = float(np.max(self.v0)) * 1000.0
+            critical_dt_s = float(self.model0.critical_dt) / 1000.0
+            self.dispersion_report = validate_dispersion_and_cfl(
+                f_max=eff_fmax,
+                v_min=v_min_ms,
+                v_max=v_max_ms,
+                spacing=self.spacing,
+                dt=dt_s,
+                space_order=self.space_order,
+                critical_dt=critical_dt_s,
+                mode=self.source_wavelet_mode,
+            )
+
+        if self.source_wavelet_mode == "ricker":
+            self._rtm_source = self.geometry.src
+        else:
+            self._rtm_source = PointSource(
+                name="src",
+                grid=self.model.grid,
+                time_range=self.geometry.time_axis,
+                coordinates=self.geometry.src_positions.copy(),
+            )
+            self._rtm_source.data[:, 0] = self.source_wavelet
+
+        try:
+            from shotgen.pylogger import get_logger, log_array_stats
+            rtm_logger = get_logger("shotgen.migration.rtm")
+            rtm_logger.info(
+                "Configured RTM forward source wavelet: mode=%s, epsilon=%s, f_max=%s Hz",
+                self.source_wavelet_mode,
+                self.wavelet_epsilon,
+                f"{eff_fmax:.2f}" if eff_fmax is not None else "None",
+            )
+            log_array_stats(rtm_logger, "source_wavelet", self.source_wavelet)
+        except ImportError:
+            pass
 
     def compute_time_weights(self, t_start=None, t_end=None, t_taper=None) -> np.ndarray:
         """
@@ -422,13 +521,14 @@ class ReverseTimeMigration:
 
             for i in tqdm(source_iter, desc="Source", total=len(source_iter)):
                 self.geometry.src_positions[0, :] = self.sources[i, :]
+                self.geometry.src.coordinates.data[0, :] = self.sources[i, :]
                 self.source.coordinates.data[0, :] = self.sources[i, :]
 
                 current_recs = self.receivers[i] if self.receivers.ndim == 3 else self.receivers
                 self.geometry.rec.coordinates.data[:, :] = current_recs
                 self.residual_source.coordinates.data[:, :] = current_recs
 
-                _, u0, _ = self.solver.forward(vp=self.model0.vp, save=None, dt=self.geometry.dt)
+                _, u0, _ = self.solver.forward(src=self.source, vp=self.model0.vp, save=None, dt=self.geometry.dt)
                
                 if save_wavefield:
                     v = TimeFunction(name="v", grid=self.model.grid, time_order=self.time_order, space_order=self.space_order, save=self.geometry.nt)
@@ -467,9 +567,14 @@ class ReverseTimeMigration:
             for i in tqdm(range(self.n_sources), desc="Source", total=self.n_sources):
                 self.geometry.src_positions[0, :] = self.sources[i, :]
                 self.geometry.src.coordinates.data[0, :] = self.sources[i, :]
+                self.source.coordinates.data[0, :] = self.sources[i, :]
 
-                true_d, _, _ = self.solver.forward(vp=self.model.vp)
-                smooth_d, u0, _ = self.solver.forward(vp=self.model0.vp, save=None)
+                true_d, _, _ = self.solver.forward(vp=self.model.vp, dt=self.geometry.dt)
+                smooth_d, u0_ricker, _ = self.solver.forward(vp=self.model0.vp, save=None, dt=self.geometry.dt)
+                if self.source_wavelet_mode == "ricker":
+                    u0 = u0_ricker
+                else:
+                    _, u0, _ = self.solver.forward(src=self.source, vp=self.model0.vp, save=None, dt=self.geometry.dt)
 
                 if save_wavefield:
                     v = TimeFunction(name="v", grid=self.model.grid, time_order=self.time_order, space_order=self.space_order, save=self.geometry.nt)
@@ -478,7 +583,7 @@ class ReverseTimeMigration:
 
                 residual = (smooth_d.data - true_d.data) * weights[:, None]
                 shots.append(residual)
-                operator(u=u0, v=v, vp=self.model0.vp, dt=self.model0.critical_dt, residual=residual)
+                operator(u=u0, v=v, vp=self.model0.vp, dt=self.geometry.dt, residual=residual)
 
                 if save_wavefield:
                     us.append(u0.data.copy()[::save_each])
@@ -510,7 +615,7 @@ class ReverseTimeMigration:
         stencil_v = Eq(v.backward, solve(eqn_v, v.backward))
         dt = model.grid.stepping_dim.spacing
 
-        self.source = self.geometry.src
+        self.source = self._rtm_source
         src_sub = self.source.inject(
             field=u.backward,
             expr=-self.source * dt**2 / model.m
@@ -528,4 +633,4 @@ class ReverseTimeMigration:
 
     @property
     def src(self):
-        return self.geometry.src.wavelet
+        return self.source_wavelet

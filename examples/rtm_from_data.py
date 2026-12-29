@@ -16,7 +16,18 @@ from shotgen.utils import resolve_cmap, setup_matplotlib_style
 
 logger = get_logger("rtm_from_data")
 
-def main(cli=False, file=None, t_start=None, t_end=None, t_taper=50.0, n_sources=None, cmap=None):
+def main(
+    cli=False,
+    file=None,
+    t_start=None,
+    t_end=None,
+    t_taper=50.0,
+    n_sources=None,
+    cmap=None,
+    source_wavelet_mode="ricker",
+    wavelet_epsilon=1e-2,
+    wavelet_f_max=None,
+):
     setup_matplotlib_style()
     # 1. Locate and load the Sigsbee shot record file
     if file is not None:
@@ -33,6 +44,12 @@ def main(cli=False, file=None, t_start=None, t_end=None, t_taper=50.0, n_sources
     logger.info("Loading shot record from: %s", shotpath)
     if t_start is not None or t_end is not None:
         logger.info("Migration time window: t_start=%s ms, t_end=%s ms, t_taper=%s ms", t_start, t_end, t_taper)
+    logger.info(
+        "Forward source wavelet: mode=%s, epsilon=%s, f_max=%s Hz",
+        source_wavelet_mode,
+        wavelet_epsilon,
+        wavelet_f_max,
+    )
     
     nbl = 512
 
@@ -44,6 +61,9 @@ def main(cli=False, file=None, t_start=None, t_end=None, t_taper=50.0, n_sources
         t_start=t_start,
         t_end=t_end,
         t_taper=t_taper,
+        source_wavelet_mode=source_wavelet_mode,
+        wavelet_epsilon=wavelet_epsilon,
+        wavelet_f_max=wavelet_f_max,
         # space_order=4,
     )
     
@@ -125,6 +145,20 @@ if __name__ == "__main__":
     parser.add_argument("--t-start", type=float, default=None, help="Start time of migration window in ms (suppresses early-time direct arrivals)")
     parser.add_argument("--t-end", type=float, default=None, help="End time of migration window in ms")
     parser.add_argument("--t-taper", type=float, default=50.0, help="Cosine taper duration in ms at window edges (default: 50.0 ms)")
+    parser.add_argument("--source-wavelet-mode", type=str, default="ricker", choices=["ricker", "impulse", "inverse"], help="Forward RTM source wavelet mode (default: ricker)")
+    parser.add_argument("--wavelet-epsilon", type=float, default=1e-2, help="Tikhonov water-level stabilization parameter for inverse wavelet (default: 1e-2)")
+    parser.add_argument("--wavelet-f-max", type=float, default=None, help="Upper bandpass frequency cutoff in Hz for inverse wavelet taper")
     parser.add_argument("--cmap", type=str, default=None, help="Colormap for migration image (default: cmocean.cm.balance_r)")
     args = parser.parse_args()
-    main(args.cli, args.file, t_start=args.t_start, t_end=args.t_end, t_taper=args.t_taper, n_sources=args.n_sources, cmap=args.cmap)
+    main(
+        args.cli,
+        args.file,
+        t_start=args.t_start,
+        t_end=args.t_end,
+        t_taper=args.t_taper,
+        n_sources=args.n_sources,
+        cmap=args.cmap,
+        source_wavelet_mode=args.source_wavelet_mode,
+        wavelet_epsilon=args.wavelet_epsilon,
+        wavelet_f_max=args.wavelet_f_max,
+    )
