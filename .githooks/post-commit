@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Non-blocking post-commit reminder for the Thesis Knowledge Base (thesis-kb).
+# Always exits 0 so git commit is never disrupted.
+
+SUBJECT="$(git log -1 --pretty=%s 2>/dev/null || true)"
+PARENT_COUNT="$(git rev-list --parents -n 1 HEAD 2>/dev/null | awk '{print NF-1}' || echo 1)"
+
+# Ignore merge commits
+if [ "${PARENT_COUNT:-1}" -gt 1 ]; then
+    exit 0
+fi
+
+# Ignore style/lint/formatting/dependency commits
+if echo "$SUBJECT" | grep -qiE '^(style|lint)(\([^)]*\))?:|^chore\((lint|format|deps|ci|release)\):|^auto-apply ruff'; then
+    exit 0
+fi
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+HELPER="$REPO_ROOT/.agents/skills/thesis-kb/scripts/kb_helper.py"
+
+if [ -f "$HELPER" ] && command -v python3 >/dev/null 2>&1; then
+    PENDING_COUNT="$(python3 "$HELPER" --repo-dir "$REPO_ROOT" pending --count 2>/dev/null || true)"
+    if [ -n "$PENDING_COUNT" ]; then
+        echo "[thesis-kb] Commit noted (${PENDING_COUNT} unlogged scientific commit(s) pending). Run the 'thesis-kb' skill in Antigravity when ready to document & cite."
+        exit 0
+    fi
+fi
+
+echo "[thesis-kb] Commit noted. Run the 'thesis-kb' skill in Antigravity when ready to document & cite."
+exit 0

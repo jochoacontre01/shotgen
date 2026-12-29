@@ -1,0 +1,11 @@
+{
+  "thesis-kb-nudge": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/thesis_kb_nudge.py",
+        "timeout": 5
+      }
+    ]
+  }
+}
