@@ -60,7 +60,6 @@ try:
     dac.compiler_registry['nvc'] = PureNvidiaCompiler
     dac.compiler_registry['nvidia'] = PureNvidiaCompiler
     dac.compiler_registry['nvidiaX'] = PureNvidiaCompiler
-    dac.compiler_registry['custom'] = PureNvidiaCompiler
 except ImportError:
     pass
 
@@ -156,6 +155,10 @@ def configure_devito_device(device="auto", platform=None, compiler=None, languag
         os.environ["DEVITO_PLATFORM"] = target_platform
         os.environ["DEVITO_COMPILER"] = target_compiler
         os.environ["DEVITO_LANGUAGE"] = target_language
+        if os.environ.get("DEVITO_ARCH") in ("nvc", "nvc++", "nvidia", "nvidiaX"):
+            os.environ["DEVITO_ARCH"] = target_compiler
+        if os.environ.get("CC") in ("nvc", "nvc++"):
+            os.environ.pop("CC", None)
         os.environ["CFLAGS"] = "-O3 -fPIC -shared"
 
         try:

@@ -1,0 +1,3 @@
+[lint]
+# Ignore EXE002 because repositories on NTFS/WSL2 mounts mark all files executable.
+ignore = ["EXE002"]
