@@ -142,6 +142,10 @@ def main():
     parser.add_argument("--t-start", type=float, default=None, help="Start time of migration window in ms (suppresses early-time direct arrivals)")
     parser.add_argument("--t-end", type=float, default=None, help="End time of migration window in ms")
     parser.add_argument("--t-taper", type=float, default=None, help="Cosine taper duration in ms at window edges (default: 50.0 ms)")
+    parser.add_argument("--source-wavelet-mode", type=str, default=None, choices=["ricker", "impulse", "inverse"], help="Forward RTM source wavelet mode (default: ricker)")
+    parser.add_argument("--wavelet-epsilon", type=float, default=None, help="Tikhonov water-level stabilization parameter for inverse wavelet (default: 1e-2)")
+    parser.add_argument("--wavelet-f-max", type=float, default=None, help="Upper bandpass frequency cutoff in Hz for inverse wavelet taper")
+    parser.add_argument("--wavelet-f-min", type=float, default=None, help="Lower bandpass frequency cutoff in Hz for inverse wavelet taper (default: 0.4 * f0)")
     parser.add_argument("--cmap", type=str, default=None, help="Colormap for terminal/plot visualization (e.g. seismic, viridis, turbo)")
     args = parser.parse_args()
 
@@ -402,6 +406,29 @@ def _run_rtm_cli(cfg: dict, verbose: bool = False, config_file: str | Path | Non
     if t_mig_taper is not None:
         t_mig_taper = float(t_mig_taper)
 
+    source_wavelet_mode = getattr(args, "source_wavelet_mode", None) if args is not None else None
+    if source_wavelet_mode is None:
+        source_wavelet_mode = _parse_val(cfg.get("source_wavelet_mode"), "ricker", str)
+
+    wavelet_epsilon = getattr(args, "wavelet_epsilon", None) if args is not None else None
+    if wavelet_epsilon is None:
+        wavelet_epsilon = _parse_val(cfg.get("wavelet_epsilon"), 1e-2, float)
+    else:
+        wavelet_epsilon = float(wavelet_epsilon)
+
+    wavelet_f_max = getattr(args, "wavelet_f_max", None) if args is not None else None
+    if wavelet_f_max is None:
+        wavelet_f_max = _parse_val(cfg.get("wavelet_f_max"), None, float)
+    else:
+        wavelet_f_max = float(wavelet_f_max)
+
+    wavelet_f_min = getattr(args, "wavelet_f_min", None) if args is not None else None
+    if wavelet_f_min is None:
+        wavelet_f_min = _parse_val(cfg.get("wavelet_f_min"), None, float)
+    else:
+        wavelet_f_min = float(wavelet_f_min)
+    wavelet_taper_fraction = _parse_val(cfg.get("wavelet_taper_fraction"), 0.2, float)
+
     rtm = ReverseTimeMigration(
         dataset_dir=dataset_dir,
         nbl=nbl,
@@ -411,6 +438,11 @@ def _run_rtm_cli(cfg: dict, verbose: bool = False, config_file: str | Path | Non
         t_start=t_mig_start,
         t_end=t_mig_end,
         t_taper=t_mig_taper,
+        source_wavelet_mode=source_wavelet_mode,
+        wavelet_epsilon=wavelet_epsilon,
+        wavelet_f_max=wavelet_f_max,
+        wavelet_f_min=wavelet_f_min,
+        wavelet_taper_fraction=wavelet_taper_fraction,
     )
     image = rtm.run(save_wavefield=False)
 
