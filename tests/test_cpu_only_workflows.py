@@ -217,7 +217,11 @@ def test_pytorch_deepwave_rtm_on_cpu(tiny_cpu_dataset):
     code = f"""
 import warnings
 import numpy as np
+import torch
 from shotgen.migration import ReverseTimeMigrationGPU
+
+# Simulate a non-GPU environment so this test passes identically on CPU and GPU machines
+torch.cuda.is_available = lambda: False
 
 # 1. From dataset_dir on CPU (device='auto')
 rtm = ReverseTimeMigrationGPU(dataset_dir={str(tiny_cpu_dataset)!r}, device="auto")
